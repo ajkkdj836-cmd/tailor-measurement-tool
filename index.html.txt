@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tailor Measurement Tool</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #f6f3ee; color: #222; }
+  header { background: #1f3a5f; color: #fff; padding: 20px; text-align: center; }
+  header h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0; opacity: .85; }
+  main { max-width: 960px; margin: 20px auto; padding: 0 16px 40px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  h2 { margin-top: 0; color: #1f3a5f; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 5px; }
+  input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+  button { background: #1f3a5f; color: #fff; border: 0; border-radius: 8px; padding: 12px 22px; font-size: 16px; cursor: pointer; margin-top: 16px; }
+  button:hover { background: #2c5282; }
+  .customer { border: 1px solid #e2ddd3; border-radius: 10px; padding: 14px; margin-bottom: 10px; cursor: pointer; }
+  .customer:hover { border-color: #1f3a5f; }
+  .customer strong { color: #1f3a5f; }
+  .muted { color: #666; font-size: 14px; }
+  .delete { background: #b3261e; padding: 6px 12px; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tailor Measurement Tool</h1>
+  <p>Save customer measurements once, find them again in seconds.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Add / Update Customer</h2>
+    <div class="grid">
+      <div><label>Customer Name *</label><input id="name" placeholder="e.g. Ahmed Khan"></div>
+      <div><label>Phone Number</label><input id="phone" placeholder="e.g. 0300 1234567"></div>
+      <div><label>S Number</label><input id="snumber" placeholder="e.g. S-101"></div>
+    </div>
+    <h2 style="margin-top:24px;">Qameez Measurements (inches)</h2>
+    <div class="grid">
+      <div><label>Length</label><input id="qLength" type="number" step="0.25"></div>
+      <div><label>Chest</label><input id="qChest" type="number" step="0.25"></div>
+      <div><label>Waist</label><input id="qWaist" type="number" step="0.25"></div>
+      <div><label>Shoulder</label><input id="qShoulder" type="number" step="0.25"></div>
+      <div><label>Sleeve</label><input id="qSleeve" type="number" step="0.25"></div>
+      <div><label>Collar / Neck</label><input id="qCollar" type="number" step="0.25"></div>
+    </div>
+    <h2 style="margin-top:24px;">Shalwar Measurements (inches)</h2>
+    <div class="grid">
+      <div><label>Length</label><input id="sLength" type="number" step="0.25"></div>
+      <div><label>Waist</label><input id="sWaist" type="number" step="0.25"></div>
+      <div><label>Bottom (Pauncha)</label><input id="sBottom" type="number" step="0.25"></div>
+    </div>
+    <button onclick="saveCustomer()">Save Customer</button>
+    <p class="muted">Data is saved only in this browser on this device. Nothing is uploaded anywhere.</p>
+  </section>
+  <section class="card">
+    <h2>Search Customers</h2>
+    <input id="search" placeholder="Search by name, phone number, or S number..." oninput="renderCustomers()">
+    <div id="list" style="margin-top:16px;"></div>
+  </section>
+</main>
+<script>
+  const fields = ["name","phone","snumber","qLength","qChest","qWaist","qShoulder","qSleeve","qCollar","sLength","sWaist","sBottom"];
+  const storeKey = "tailorMeasurementToolCustomers";
+  function getCustomers() {
+    try { return JSON.parse(localStorage.getItem(storeKey)) || []; }
+    catch (e) { return []; }
+  }
+  function saveCustomer() {
+    const customer = {};
+    fields.forEach(id => customer[id] = document.getElementById(id).value.trim());
+    if (!customer.name) { alert("Please enter the customer name."); return; }
+    const customers = getCustomers();
+    const index = customers.findIndex(c =>
+      (customer.snumber && c.snumber === customer.snumber) ||
+      (customer.phone && c.phone === customer.phone)
+    );
+    if (index >= 0) customers[index] = customer; else customers.push(customer);
+    localStorage.setItem(storeKey, JSON.stringify(customers));
+    renderCustomers();
+    alert("Customer saved.");
+  }
+  function loadCustomer(index) {
+    const customer = getCustomers()[index];
+    if (!customer) return;
+    fields.forEach(id => document.getElementById(id).value = customer[id] || "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function deleteCustomer(event, index) {
+    event.stopPropagation();
+    const customers = getCustomers();
+    if (!confirm("Delete " + customers[index].name + "?")) return;
+    customers.splice(index, 1);
+    localStorage.setItem(storeKey, JSON.stringify(customers));
+    renderCustomers();
+  }
+  function renderCustomers() {
+    const query = document.getElementById("search").value.trim().toLowerCase();
+    const list = document.getElementById("list");
+    const customers = getCustomers();
+    const matches = customers
+      .map((customer, index) => ({ customer, index }))
+      .filter(({ customer }) =>
+        !query ||
+        customer.name.toLowerCase().includes(query) ||
+        (customer.phone || "").toLowerCase().includes(query) ||
+        (customer.snumber || "").toLowerCase().includes(query)
+      );
+    if (!matches.length) {
+      list.innerHTML = '<p class="muted">No customers found yet. Add your first customer above.</p>';
+      return;
+    }
+    list.innerHTML = matches.map(({ customer, index }) => `
+      <div class="customer" onclick="loadCustomer(${index})">
+        <strong>${customer.name}</strong>
+        <div class="muted">Phone: ${customer.phone || "-"} &nbsp;|&nbsp; S Number: ${customer.snumber || "-"}</div>
+        <div class="muted">Qameez length: ${customer.qLength || "-"} &nbsp;|&nbsp; Shalwar length: ${customer.sLength || "-"}</div>
+        <button class="delete" onclick="deleteCustomer(event, ${index})">Delete</button>
+      </div>
+    `).join("");
+  }
+  renderCustomers();
+</script>
+</body>
+</html>
